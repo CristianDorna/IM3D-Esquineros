@@ -11,7 +11,9 @@ import ProductSection from "./components/ProductSection.jsx";
 import { products } from "./data/products.js";
 import { store } from "./data/store.js";
 
-const apiBaseUrl = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const apiBaseUrl = import.meta.env.DEV
+  ? ""
+  : (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 export default function App() {
   const [cartItems, setCartItems] = useState({});
@@ -66,6 +68,13 @@ export default function App() {
           })),
         }),
       });
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error(
+          `La API de pagos respondió en un formato inesperado (HTTP ${response.status}). Revisá la URL configurada para la API.`,
+        );
+      }
+
       const result = await response.json();
 
       if (!response.ok) {

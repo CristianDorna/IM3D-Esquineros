@@ -139,6 +139,10 @@ app.post("/api/webhook", async (req, res) => {
   }
 });
 
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Ruta API no encontrada." });
+});
+
 const distDirectory = path.join(projectDirectory, "dist");
 if (existsSync(distDirectory)) {
   app.use(express.static(distDirectory));

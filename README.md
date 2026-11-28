@@ -41,9 +41,10 @@ Abrí en el navegador la dirección que muestra Vite en la terminal.
   notificación webhook.
 - `APP_URL`: URL pública del frontend, usada para volver desde el checkout.
 - `API_URL`: URL pública de esta API, usada como `notification_url`.
-- `VITE_API_URL`: opcional; URL pública de la API cuando frontend y API tienen
-  distintos dominios. En GitHub Actions se configura como variable del repositorio
-  con ese nombre.
+- `VITE_API_URL`: URL pública de la API para el frontend publicado por separado,
+  por ejemplo en GitHub Pages. Configurala como variable del repositorio en GitHub
+  Actions con ese nombre. En desarrollo, Vite usa su proxy `/api`; si frontend y
+  API comparten dominio en producción, puede quedar vacía.
 
 El servidor valida los IDs y cantidades contra el catálogo del backend; el precio
 no se acepta del navegador. Los precios de checkout se mantienen en
