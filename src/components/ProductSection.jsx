@@ -1,4 +1,6 @@
+import { MAX_QUANTITY } from "../data/checkout-catalog.js";
 import { products } from "../data/products.js";
+import { PlusIcon } from "./icons.jsx";
 
 export default function ProductSection({ onAddToCart, cartItems }) {
   return (
@@ -42,7 +44,7 @@ export default function ProductSection({ onAddToCart, cartItems }) {
                     className={`add-button${quantity > 0 ? " is-added" : ""}`}
                     type="button"
                     onClick={() => onAddToCart(product.id)}
-                    disabled={quantity >= 99}
+                    disabled={quantity >= MAX_QUANTITY}
                     aria-label={`Agregar esquinero color ${product.color} al pedido`}
                   >
                     {quantity > 0 ? (
@@ -57,17 +59,10 @@ export default function ProductSection({ onAddToCart, cartItems }) {
           })}
         </div>
         <p className="product-disclaimer">
-          Consultanos por WhatsApp para conocer disponibilidad y coordinar la entrega.
+          Pagá online con Mercado Pago o consultanos por WhatsApp. La entrega se coordina después de la compra.
         </p>
       </div>
     </section>
   );
 }
 
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M10 4v12M4 10h12" />
-    </svg>
-  );
-}

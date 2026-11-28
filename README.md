@@ -14,13 +14,16 @@ Node.js/Express.
 Instalá las dependencias (incluido el SDK oficial de Mercado Pago) y prepará las
 variables locales:
 
-```bash
-npm install express cors dotenv mercadopago
+```powershell
+npm install
 Copy-Item .env.example .env
 ```
 
 En `.env`, configurá `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` con credenciales
-propias. Para probar el frontend y la API, ejecutá ambos procesos en terminales
+propias. Para desarrollar usá **credenciales de prueba** (o usuarios de prueba de
+Mercado Pago): con un token de producción (`APP_USR-…`) cada compra es un cobro
+real, y la API muestra una advertencia si detecta esa combinación con una
+`APP_URL` local. Para probar el frontend y la API, ejecutá ambos procesos en terminales
 separadas:
 
 ```bash
@@ -48,9 +51,17 @@ Abrí en el navegador la dirección que muestra Vite en la terminal.
 
 El servidor valida los IDs y cantidades contra el catálogo del backend; el precio
 no se acepta del navegador. Los precios de checkout se mantienen en
-`src/data/checkout-catalog.js`. El webhook verifica la firma y consulta el pago
-con Mercado Pago; por ahora registra los pagos aprobados en el log, sin gestionar
-envíos ni persistir pedidos.
+`src/data/checkout-catalog.js`. Cada checkout crea un pedido con un `external_reference` único y lo guarda en
+`ORDERS_FILE` (por defecto `data/orders.json`, fuera del repositorio). El webhook
+verifica la firma, consulta el pago con Mercado Pago y actualiza el pedido con el
+estado, el monto y los datos del comprador; si el monto pagado no coincide con el
+pedido lo marca con `amountMismatch`. La entrega se coordina por WhatsApp. Si tu
+host borra el disco en cada deploy, apuntá `ORDERS_FILE` a un volumen persistente.
+
+Al volver de Mercado Pago, la página muestra si el pago fue aprobado, quedó
+pendiente o falló. El carrito se guarda en el navegador y solo se vacía cuando el
+pago se aprueba. `/api/crear-preferencia` acepta hasta 10 intentos por minuto por
+IP; detrás de un proxy definí `TRUST_PROXY=1`.
 
 Para producción, compilá el frontend con `npm run build` y ejecutá `npm start` en
 un host Node.js que mantenga `server.js` activo. La app y la API pueden compartir

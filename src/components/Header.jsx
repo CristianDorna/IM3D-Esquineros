@@ -16,11 +16,11 @@ export default function Header({ cartCount, onOpenCart }) {
           className="cart-button"
           type="button"
           onClick={onOpenCart}
-          aria-label={`Mi pedido: ${cartCount} productos`}
+          aria-label={`Mi pedido: ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
         >
           <CartIcon />
           <span className="cart-label">Mi pedido</span>
-          <span className="cart-count" aria-label={`${cartCount} productos`}>
+          <span className="cart-count" aria-hidden="true">
             {cartCount}
           </span>
         </button>

@@ -1,3 +1,5 @@
+import { ArrowIcon } from "./icons.jsx";
+
 export default function Hero() {
   return (
     <section className="hero" id="inicio">
@@ -19,27 +21,11 @@ export default function Hero() {
           <a className="button button-dark" href="#producto">
             Explorar catálogo <ArrowIcon />
           </a>
-         {/*  <a className="text-link" href="#como-funciona">
-            Ver ideas
-          </a> */}
         </div>
         <div className="hero-note">
-          {/* <span className="hero-note-mark" aria-hidden="true">IM3D</span> */}
           <span>Diseñados para jugar,<br /> aprender y construir</span>
         </div>
       </div>
-      {/* <a className="hero-scroll" href="#producto" aria-label="Desplazarse al catálogo">
-        <span aria-hidden="true">↓</span>
-        DESCUBRÍ IM3D
-      </a> */}
     </section>
-  );
-}
-
-function ArrowIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M4 10h11m-4-4 4 4-4 4" />
-    </svg>
   );
 }

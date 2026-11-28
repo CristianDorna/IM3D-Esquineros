@@ -1,8 +1,8 @@
-import { WhatsAppIcon } from "./CartDrawer.jsx";
+import { buildOrderMessage, buildWhatsAppUrl } from "../utils/whatsapp.js";
+import { WhatsAppIcon } from "./icons.jsx";
 
 export default function FloatingWhatsApp({ whatsappNumber }) {
-  const message = "¡Hola! Quiero consultar por los esquineros IM3D.";
-  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+  const whatsappUrl = buildWhatsAppUrl(whatsappNumber, buildOrderMessage([]));
 
   return (
     <a

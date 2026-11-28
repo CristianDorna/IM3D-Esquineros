@@ -4,3 +4,10 @@ dist
 .env
 .env.*
 !.env.example
+
+# Pedidos guardados por la API
+data/
+
+# Archivos de trabajo pesados (se conservan en disco, no en el repo)
+VIDEO/
+*.ai

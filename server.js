@@ -1,12 +1,13 @@
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MercadoPagoConfig, Payment, Preference } from "mercadopago";
-import { checkoutCatalog } from "./src/data/checkout-catalog.js";
+import { checkoutCatalog, MAX_QUANTITY } from "./src/data/checkout-catalog.js";
+import { createOrderStore } from "./server/order-store.js";
 
 const app = express();
 const projectDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -17,76 +18,140 @@ const apiUrl = process.env.API_URL
   ? new URL(process.env.API_URL).toString().replace(/\/+$/, "")
   : appUrl;
 const allowedOrigin = appUrl ? new URL(appUrl).origin : false;
+const orders = createOrderStore(
+  path.resolve(projectDirectory, process.env.ORDERS_FILE || "data/orders.json"),
+);
+
+const isLocalApp = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(appUrl);
+if (isLocalApp && process.env.MP_ACCESS_TOKEN?.startsWith("APP_USR-")) {
+  console.warn(
+    "⚠ Estás usando un token de PRODUCCIÓN de Mercado Pago con APP_URL local: los pagos de prueba serán cobros reales. Usá credenciales de prueba para desarrollar.",
+  );
+}
+
+// Detrás de un proxy (Render, Railway, Nginx...) definí TRUST_PROXY=1 para que req.ip sea la IP real.
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+}
 
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: "32kb" }));
 
-app.post("/api/crear-preferencia", async (req, res) => {
-  const accessToken = process.env.MP_ACCESS_TOKEN;
-  if (!accessToken || !appUrl || !apiUrl) {
-    return res.status(503).json({
-      error: "El checkout no está configurado. Contactá al comercio.",
-    });
-  }
-
-  const requestedItems = req.body?.items;
-  if (!Array.isArray(requestedItems) || requestedItems.length === 0) {
-    return res.status(400).json({ error: "El carrito está vacío." });
-  }
-
-  const seenIds = new Set();
-  const items = [];
-  for (const requestedItem of requestedItems) {
-    const { id, quantity } = requestedItem ?? {};
-    const product =
-      typeof id === "string" && Object.hasOwn(checkoutCatalog, id)
-        ? checkoutCatalog[id]
-        : null;
-    if (
-      !product ||
-      seenIds.has(id) ||
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > 99
-    ) {
-      return res.status(400).json({ error: "Hay productos o cantidades inválidas." });
+function createRateLimiter({ windowMs, max }) {
+  const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of hits) {
+      if (entry.resetAt <= now) hits.delete(key);
     }
-    seenIds.add(id);
-    items.push({
-      id,
-      title: product.title,
-      quantity,
-      unit_price: product.unitPrice,
-      currency_id: "ARS",
-    });
-  }
+  }, windowMs).unref();
 
-  try {
-    const client = new MercadoPagoConfig({ accessToken });
-    const preference = new Preference(client);
-    const result = await preference.create({
-      body: {
-        items,
-        back_urls: {
-          success: `${appUrl}/?payment=success`,
-          failure: `${appUrl}/?payment=failure`,
-          pending: `${appUrl}/?payment=pending`,
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.ip;
+    const entry = hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      res.set("Retry-After", String(Math.ceil((entry.resetAt - now) / 1000)));
+      return res
+        .status(429)
+        .json({ error: "Demasiados intentos. Esperá un minuto y volvé a probar." });
+    }
+    return next();
+  };
+}
+
+app.post(
+  "/api/crear-preferencia",
+  createRateLimiter({ windowMs: 60_000, max: 10 }),
+  async (req, res) => {
+    const accessToken = process.env.MP_ACCESS_TOKEN;
+    if (!accessToken || !appUrl || !apiUrl) {
+      return res.status(503).json({
+        error: "El checkout no está configurado. Contactá al comercio.",
+      });
+    }
+
+    const requestedItems = req.body?.items;
+    if (!Array.isArray(requestedItems) || requestedItems.length === 0) {
+      return res.status(400).json({ error: "El carrito está vacío." });
+    }
+
+    const seenIds = new Set();
+    const items = [];
+    for (const requestedItem of requestedItems) {
+      const { id, quantity } = requestedItem ?? {};
+      const product =
+        typeof id === "string" && Object.hasOwn(checkoutCatalog, id)
+          ? checkoutCatalog[id]
+          : null;
+      if (
+        !product ||
+        seenIds.has(id) ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > MAX_QUANTITY
+      ) {
+        return res.status(400).json({ error: "Hay productos o cantidades inválidas." });
+      }
+      seenIds.add(id);
+      items.push({
+        id,
+        title: product.title,
+        quantity,
+        unit_price: product.unitPrice,
+        currency_id: "ARS",
+      });
+    }
+
+    const orderId = randomUUID();
+    const total = items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
+
+    try {
+      const client = new MercadoPagoConfig({ accessToken });
+      const preference = new Preference(client);
+      const result = await preference.create({
+        body: {
+          items,
+          external_reference: orderId,
+          statement_descriptor: "IM3D",
+          back_urls: {
+            success: `${appUrl}/?payment=success`,
+            failure: `${appUrl}/?payment=failure`,
+            pending: `${appUrl}/?payment=pending`,
+          },
+          auto_return: "approved",
+          notification_url: `${apiUrl}/api/webhook`,
         },
-        auto_return: "approved",
-        notification_url: `${apiUrl}/api/webhook`,
-      },
-    });
+      });
 
-    if (!result.init_point) {
-      console.error("Mercado Pago no devolvió init_point para la preferencia.");
-      return res.status(502).json({ error: "No se pudo generar el enlace de pago." });
+      if (!result.init_point) {
+        console.error("Mercado Pago no devolvió init_point para la preferencia.");
+        return res.status(502).json({ error: "No se pudo generar el enlace de pago." });
+      }
+
+      await orders.create({
+        id: orderId,
+        status: "created",
+        preferenceId: result.id,
+        items,
+        total,
+        currency: "ARS",
+        createdAt: new Date().toISOString(),
+      });
+      console.info("Pedido creado.", { orderId, total });
+
+      return res.json({ init_point: result.init_point });
+    } catch (error) {
+      console.error("Error al crear la preferencia de Mercado Pago:", error);
+      return res.status(502).json({ error: "No se pudo iniciar el pago." });
     }
-    return res.json({ init_point: result.init_point });
-  } catch (error) {
-    console.error("Error al crear la preferencia de Mercado Pago:", error);
-    return res.status(502).json({ error: "No se pudo iniciar el pago." });
-  }
-});
+  },
+);
 
 function hasValidWebhookSignature(req) {
   const secret = process.env.MP_WEBHOOK_SECRET;
@@ -129,8 +194,49 @@ app.post("/api/webhook", async (req, res) => {
   try {
     const client = new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN });
     const payment = await new Payment(client).get({ id: String(paymentId) });
+    const orderId = payment.external_reference;
+    if (!orderId) {
+      console.warn("Pago sin external_reference; no se puede asociar a un pedido.", {
+        paymentId: payment.id,
+      });
+      return res.sendStatus(200);
+    }
+
+    const order = await orders.patch(orderId, {
+      status: payment.status,
+      statusDetail: payment.status_detail,
+      paymentId: payment.id,
+      paidAmount: payment.transaction_amount,
+      payer: {
+        email: payment.payer?.email ?? null,
+        firstName: payment.payer?.first_name ?? null,
+        lastName: payment.payer?.last_name ?? null,
+        phone: payment.payer?.phone?.number ?? null,
+      },
+    });
+
+    if (!order) {
+      console.warn("Notificación de un pedido desconocido.", { orderId, paymentId: payment.id });
+      return res.sendStatus(200);
+    }
+
     if (payment.status === "approved") {
-      console.info("Pago aprobado en Mercado Pago.", { paymentId: payment.id });
+      if (payment.transaction_amount !== order.total || payment.currency_id !== order.currency) {
+        console.error("⚠ El monto pagado no coincide con el pedido. Revisalo antes de entregar.", {
+          orderId,
+          paymentId: payment.id,
+          expected: order.total,
+          paid: payment.transaction_amount,
+        });
+        await orders.patch(orderId, { amountMismatch: true });
+      } else {
+        console.info("✔ Pago aprobado. Pedido listo para coordinar entrega.", {
+          orderId,
+          paymentId: payment.id,
+          total: order.total,
+          email: order.payer.email,
+        });
+      }
     }
     return res.sendStatus(200);
   } catch (error) {

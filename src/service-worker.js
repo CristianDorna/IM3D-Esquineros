@@ -32,27 +32,32 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const requestUrl = new URL(request.url);
 
-  if (request.method !== "GET" || requestUrl.origin !== self.location.origin) {
+  if (
+    request.method !== "GET" ||
+    requestUrl.origin !== self.location.origin ||
+    requestUrl.pathname.startsWith("/api/")
+  ) {
     return;
   }
 
   if (request.mode === "navigate") {
+    const appShellUrl = new URL("./", self.location.href).href;
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
+            // Es una sola página: se guarda con una única clave para no acumular
+            // una copia por cada query string (por ejemplo ?payment=success).
             const responseCopy = response.clone();
             caches
               .open(CACHE_NAME)
-              .then((cache) => cache.put(request, responseCopy));
+              .then((cache) => cache.put(appShellUrl, responseCopy));
           }
           return response;
         })
         .catch(async () => {
-          const cachedPage = await caches.match(request);
           return (
-            cachedPage ||
-            (await caches.match(new URL("./", self.location.href).href)) ||
+            (await caches.match(appShellUrl)) ||
             (await caches.match(
               new URL("./index.html", self.location.href).href,
             ))

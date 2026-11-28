@@ -1,3 +1,5 @@
+export const MAX_QUANTITY = 99;
+
 export const checkoutCatalog = Object.freeze({
   "esquinero-negro": Object.freeze({
     title: "Esquinero para cubo didáctico - Negro",
@@ -9,10 +11,12 @@ export const checkoutCatalog = Object.freeze({
   }),
 });
 
+const arsFormatter = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  maximumFractionDigits: 0,
+});
+
 export function formatARS(amount) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return arsFormatter.format(amount);
 }
