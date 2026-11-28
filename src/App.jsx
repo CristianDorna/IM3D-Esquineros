@@ -11,9 +11,13 @@ import ProductSection from "./components/ProductSection.jsx";
 import { products } from "./data/products.js";
 import { store } from "./data/store.js";
 
+const apiBaseUrl = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
 export default function App() {
   const [cartItems, setCartItems] = useState({});
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
 
   const cartCount = Object.values(cartItems).reduce(
     (total, quantity) => total + quantity,
@@ -45,6 +49,42 @@ export default function App() {
       delete nextItems[productId];
       return nextItems;
     });
+  }
+
+  async function startCheckout() {
+    setIsCheckoutLoading(true);
+    setCheckoutError("");
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/crear-preferencia`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: Object.entries(cartItems).map(([id, quantity]) => ({
+            id,
+            quantity,
+          })),
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "No se pudo iniciar el pago.");
+      }
+      if (typeof result.init_point !== "string" || !result.init_point) {
+        throw new Error("Mercado Pago no devolvió el enlace de pago.");
+      }
+
+      window.location.href = result.init_point;
+    } catch (error) {
+      console.error("No se pudo iniciar el checkout de Mercado Pago.", error);
+      setCheckoutError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo iniciar el pago. Intentá nuevamente.",
+      );
+      setIsCheckoutLoading(false);
+    }
   }
 
   return (
@@ -83,6 +123,9 @@ export default function App() {
         onRemove={removeFromCart}
         products={products}
         whatsappNumber={store.whatsappNumber}
+        onCheckout={startCheckout}
+        isCheckoutLoading={isCheckoutLoading}
+        checkoutError={checkoutError}
       />
     </>
   );

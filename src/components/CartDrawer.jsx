@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { formatARS } from "../data/checkout-catalog.js";
 
 function formatQuantity(quantity) {
   return `${quantity} ${quantity === 1 ? "unidad" : "unidades"}`;
@@ -12,6 +13,9 @@ export default function CartDrawer({
   onRemove,
   products,
   whatsappNumber,
+  onCheckout,
+  isCheckoutLoading,
+  checkoutError,
 }) {
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -42,6 +46,10 @@ export default function CartDrawer({
     "¿Me pasan precio y disponibilidad?",
   ].join("\n");
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(orderMessage)}`;
+  const total = cartItems.reduce(
+    (sum, { product, quantity }) => sum + product.unitPrice * quantity,
+    0,
+  );
 
   return (
     <div className="cart-layer">
@@ -103,6 +111,7 @@ export default function CartDrawer({
                         type="button"
                         aria-label={`Agregar una unidad de color ${product.color}`}
                         onClick={() => onChangeQuantity(product.id, quantity + 1)}
+                        disabled={quantity >= 99}
                       >
                         +
                       </button>
@@ -120,12 +129,23 @@ export default function CartDrawer({
               ))}
             </ul>
             <div className="cart-footer">
-              <p>El precio se confirma al consultar.</p>
+              <p>Total: <strong>{formatARS(total)}</strong></p>
+              {checkoutError && <p className="checkout-error" role="alert">{checkoutError}</p>}
+              <button
+                className="button button-dark button-full"
+                type="button"
+                onClick={onCheckout}
+                disabled={isCheckoutLoading}
+              >
+                {isCheckoutLoading ? "Preparando pago..." : "Comprar"}
+              </button>
+              <span className="cart-note">Vas a continuar el pago de forma segura en Mercado Pago.</span>
               <a
                 className="button button-whatsapp button-full"
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
+                aria-disabled={isCheckoutLoading}
               >
                 <WhatsAppIcon />
                 Consultar por WhatsApp

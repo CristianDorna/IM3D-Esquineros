@@ -1,8 +1,8 @@
 # IM3D Esquineros
 
-Tienda inicial para mostrar esquineros para cubos didácticos y preparar consultas
-de pedidos por WhatsApp. Está hecha con React, JavaScript y CSS; los componentes,
-los datos del catálogo y los estilos están separados para facilitar cambios.
+Tienda para esquineros de cubos didácticos, con carrito, Checkout Pro de Mercado
+Pago y consultas por WhatsApp. Está hecha con React, JavaScript, Vite y una API
+Node.js/Express.
 
 ## Requisitos
 
@@ -11,19 +11,66 @@ los datos del catálogo y los estilos están separados para facilitar cambios.
 
 ## Iniciar en desarrollo
 
+Instalá las dependencias (incluido el SDK oficial de Mercado Pago) y prepará las
+variables locales:
+
 ```bash
-npm install
+npm install express cors dotenv mercadopago
+Copy-Item .env.example .env
+```
+
+En `.env`, configurá `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` con credenciales
+propias. Para probar el frontend y la API, ejecutá ambos procesos en terminales
+separadas:
+
+```bash
+npm run api
+```
+
+```bash
 npm run dev
 ```
 
 Abrí en el navegador la dirección que muestra Vite en la terminal.
 
-## Generar versión de producción
+## Checkout Pro
+
+- `MP_ACCESS_TOKEN`: token privado de Mercado Pago; nunca lo pongas en variables
+  `VITE_*` ni en el frontend.
+- `MP_WEBHOOK_SECRET`: clave de firma que Mercado Pago muestra al configurar la
+  notificación webhook.
+- `APP_URL`: URL pública del frontend, usada para volver desde el checkout.
+- `API_URL`: URL pública de esta API, usada como `notification_url`.
+- `VITE_API_URL`: opcional; URL pública de la API cuando frontend y API tienen
+  distintos dominios. En GitHub Actions se configura como variable del repositorio
+  con ese nombre.
+
+El servidor valida los IDs y cantidades contra el catálogo del backend; el precio
+no se acepta del navegador. Los precios de checkout se mantienen en
+`src/data/checkout-catalog.js`. El webhook verifica la firma y consulta el pago
+con Mercado Pago; por ahora registra los pagos aprobados en el log, sin gestionar
+envíos ni persistir pedidos.
+
+Para producción, compilá el frontend con `npm run build` y ejecutá `npm start` en
+un host Node.js que mantenga `server.js` activo. La app y la API pueden compartir
+ese dominio. GitHub Pages solo publica archivos estáticos: si mantenés el
+frontend allí, alojá la API por separado, configurá `VITE_API_URL` antes de
+compilar y permití el origen de `APP_URL` en el backend. El webhook de producción
+necesita una URL pública HTTPS.
+
+En desarrollo, Mercado Pago no puede notificar directamente a `localhost`; para
+probar el webhook necesitás exponer temporalmente la API mediante una URL HTTPS
+pública y asignarla a `API_URL`.
+
+## Compilar y previsualizar el frontend
 
 ```bash
 npm run build
 npm run preview
 ```
+
+`npm run preview` sirve solo los archivos estáticos compilados. Para ejecutar la
+versión completa con la API en un mismo host, usá `npm start`.
 
 ## Publicar en GitHub Pages
 

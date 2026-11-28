@@ -1,8 +1,8 @@
 const questions = [
   {
-    question: "¿Cómo consulto el precio?",
+    question: "¿Cómo puedo pagar?",
     answer:
-      "Agregá los colores que te interesan a tu pedido y escribinos por WhatsApp. Te confirmamos el precio y la disponibilidad.",
+      "Agregá los colores al pedido y elegí Comprar para pagar de forma segura en Mercado Pago. También podés consultarnos por WhatsApp.",
   },
   {
     question: "¿En qué colores están disponibles?",

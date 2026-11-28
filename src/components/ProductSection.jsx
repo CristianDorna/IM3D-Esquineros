@@ -42,6 +42,7 @@ export default function ProductSection({ onAddToCart, cartItems }) {
                     className={`add-button${quantity > 0 ? " is-added" : ""}`}
                     type="button"
                     onClick={() => onAddToCart(product.id)}
+                    disabled={quantity >= 99}
                     aria-label={`Agregar esquinero color ${product.color} al pedido`}
                   >
                     {quantity > 0 ? (

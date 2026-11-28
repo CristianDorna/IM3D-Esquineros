@@ -2,6 +2,7 @@ import blackCorner from "../../IMG/img2.jpeg";
 import whiteCorners from "../../IMG/img3.jpeg";
 import blackCornersInUse from "../../IMG/img1.jpeg";
 import cubeBuild from "../../IMG/img7.jpeg";
+import { checkoutCatalog, formatARS } from "./checkout-catalog.js";
 
 export const products = [
   {
@@ -11,7 +12,8 @@ export const products = [
     colorHex: "#20242c",
     image: blackCorner,
     imageAlt: "Esquinero negro IM3D con perillas de ajuste",
-    price: "$ 45.000.-",
+    unitPrice: checkoutCatalog["esquinero-negro"].unitPrice,
+    price: formatARS(checkoutCatalog["esquinero-negro"].unitPrice),
     description: "Un clásico, listo para combinar con tus ideas.",
     label: "Más elegido",
   },
@@ -22,7 +24,8 @@ export const products = [
     colorHex: "#f1f0eb",
     image: whiteCorners,
     imageAlt: "Esquineros blancos instalados en una estructura",
-    price: "$ 45.000.-",
+    unitPrice: checkoutCatalog["esquinero-blanco"].unitPrice,
+    price: formatARS(checkoutCatalog["esquinero-blanco"].unitPrice),
     description: "Un acabado claro para darle otra personalidad.",
     label: "También en blanco",
   },

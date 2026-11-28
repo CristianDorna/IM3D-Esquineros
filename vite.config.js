@@ -56,4 +56,9 @@ function pwaServiceWorker() {
 export default defineConfig({
   base,
   plugins: [react(), pwaServiceWorker()],
+  server: {
+    proxy: {
+      "/api": "http://localhost:3001",
+    },
+  },
 });
