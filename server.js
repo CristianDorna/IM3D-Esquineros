@@ -252,6 +252,12 @@ app.post("/api/webhook", async (req, res) => {
     }
     return res.sendStatus(200);
   } catch (error) {
+    if (error?.status === 404) {
+      // Pago inexistente (p. ej. la simulación del panel de Mercado Pago): se
+      // confirma para que no se reintente.
+      console.warn("Notificación de un pago inexistente.", { paymentId });
+      return res.sendStatus(200);
+    }
     console.error("Error al procesar la notificación de Mercado Pago:", error);
     return res.status(500).json({ error: "No se pudo procesar la notificación." });
   }
