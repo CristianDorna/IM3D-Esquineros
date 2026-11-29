@@ -1,0 +1,28 @@
+# Blueprint de Render: crea la API de pagos en el plan gratuito.
+# En Render: New → Blueprint → elegí este repositorio.
+services:
+  - type: web
+    name: im3d-api
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_URL
+        value: https://cristiandorna.github.io/IM3D-Esquineros
+      # URL pública de este servicio (la muestra Render arriba a la izquierda).
+      - key: API_URL
+        value: https://im3d-api.onrender.com
+      - key: TRUST_PROXY
+        value: "1"
+      # Secretos: Render los pide al crear el Blueprint. Nunca los subas al repo.
+      - key: MP_ACCESS_TOKEN
+        sync: false
+      - key: MP_WEBHOOK_SECRET
+        sync: false

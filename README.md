@@ -74,6 +74,30 @@ En desarrollo, Mercado Pago no puede notificar directamente a `localhost`; para
 probar el webhook necesitás exponer temporalmente la API mediante una URL HTTPS
 pública y asignarla a `API_URL`.
 
+## Publicar la API en Render (sin depender de tu PC)
+
+La tienda vive en GitHub Pages y la API de pagos en Render (plan gratuito), con
+la configuración en `render.yaml`.
+
+1. Creá una cuenta en [render.com](https://render.com) entrando con GitHub.
+2. **New → Blueprint**, elegí este repositorio y confirmá. Render pide
+   `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`: pegá las credenciales de Mercado Pago.
+3. Cuando termine, copiá la URL del servicio (por ejemplo
+   `https://im3d-api.onrender.com`). Si Render le asignó otra, actualizá `API_URL`
+   en **Environment** y creá en GitHub la variable del repositorio
+   `VITE_API_URL` (**Settings → Secrets and variables → Actions → Variables**)
+   con esa URL; después volvé a ejecutar el deploy de Pages desde **Actions**.
+4. En Mercado Pago (**Tus integraciones → Webhooks**), poné como URL
+   `<URL de Render>/api/webhook` con el evento **Pagos**.
+
+Para comprobarlo, abrí `<URL de Render>/api/health`: debe responder `{"ok":true}`.
+
+El plan gratuito duerme el servidor tras 15 minutos sin visitas y tarda unos
+30–50 segundos en despertar. La tienda lo despierta al abrirse, así que suele
+estar listo cuando el cliente llega al carrito. Su disco no es persistente: el
+archivo de pedidos se pierde al reiniciarse, pero cada pago queda registrado en
+Mercado Pago, y el webhook verifica el monto con la metadata del propio pago.
+
 ## Compilar y previsualizar el frontend
 
 ```bash

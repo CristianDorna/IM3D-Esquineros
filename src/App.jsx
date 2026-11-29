@@ -17,6 +17,20 @@ const apiBaseUrl = import.meta.env.DEV
   ? ""
   : (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
+// El plan gratuito de ngrok intercepta las peticiones del navegador con una
+// página de advertencia (sin CORS); esta cabecera la omite.
+const apiExtraHeaders = /\.ngrok(-free)?\.(app|dev|io)$/i.test(
+  (() => {
+    try {
+      return new URL(apiBaseUrl).hostname;
+    } catch {
+      return "";
+    }
+  })(),
+)
+  ? { "ngrok-skip-browser-warning": "true" }
+  : {};
+
 const CART_STORAGE_KEY = "im3d-cart";
 const PAYMENT_STATUSES = ["success", "failure", "pending"];
 
@@ -83,6 +97,13 @@ export default function App() {
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
 
+  // El servidor gratuito se duerme sin uso: lo despertamos apenas se abre la
+  // tienda para que esté listo cuando el cliente toque "Comprar".
+  useEffect(() => {
+    if (!apiBaseUrl) return;
+    fetch(`${apiBaseUrl}/api/health`, { headers: apiExtraHeaders }).catch(() => {});
+  }, []);
+
   useEffect(() => {
     saveCart(cartItems);
   }, [cartItems]);
@@ -134,7 +155,7 @@ export default function App() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/crear-preferencia`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...apiExtraHeaders },
         body: JSON.stringify({
           items: Object.entries(cartItems).map(([id, quantity]) => ({
             id,

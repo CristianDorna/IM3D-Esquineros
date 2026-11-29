@@ -34,7 +34,7 @@ jobs:
       - name: Build site
         env:
           # Se puede cambiar sin tocar el código creando la variable del repositorio VITE_API_URL.
-          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://alienate-viewpoint-anatomy.ngrok-free.dev' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://im3d-api.onrender.com' }}
         run: npm run build
 
       - name: Upload Pages artifact

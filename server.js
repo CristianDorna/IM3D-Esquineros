@@ -65,6 +65,11 @@ function createRateLimiter({ windowMs, max }) {
   };
 }
 
+// Usado por Render (health check) y por la tienda para despertar el servidor gratuito.
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
+
 app.post(
   "/api/crear-preferencia",
   createRateLimiter({ windowMs: 60_000, max: 10 }),
@@ -118,6 +123,9 @@ app.post(
         body: {
           items,
           external_reference: orderId,
+          // Copia del total en el pago: permite verificar el monto aunque el
+          // archivo de pedidos se pierda (los hosts gratuitos borran el disco).
+          metadata: { order_total: total, order_currency: "ARS" },
           statement_descriptor: "IM3D",
           back_urls: {
             success: `${appUrl}/?payment=success`,
@@ -215,26 +223,30 @@ app.post("/api/webhook", async (req, res) => {
       },
     });
 
+    const expectedTotal = order?.total ?? Number(payment.metadata?.order_total);
+    const expectedCurrency = order?.currency ?? payment.metadata?.order_currency;
     if (!order) {
-      console.warn("Notificación de un pedido desconocido.", { orderId, paymentId: payment.id });
-      return res.sendStatus(200);
+      console.warn("Pedido no encontrado en el archivo local; se usa la metadata del pago.", {
+        orderId,
+        paymentId: payment.id,
+      });
     }
 
     if (payment.status === "approved") {
-      if (payment.transaction_amount !== order.total || payment.currency_id !== order.currency) {
+      if (payment.transaction_amount !== expectedTotal || payment.currency_id !== expectedCurrency) {
         console.error("⚠ El monto pagado no coincide con el pedido. Revisalo antes de entregar.", {
           orderId,
           paymentId: payment.id,
-          expected: order.total,
+          expected: expectedTotal,
           paid: payment.transaction_amount,
         });
-        await orders.patch(orderId, { amountMismatch: true });
+        if (order) await orders.patch(orderId, { amountMismatch: true });
       } else {
         console.info("✔ Pago aprobado. Pedido listo para coordinar entrega.", {
           orderId,
           paymentId: payment.id,
-          total: order.total,
-          email: order.payer.email,
+          total: expectedTotal,
+          email: payment.payer?.email ?? null,
         });
       }
     }
