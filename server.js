@@ -172,6 +172,12 @@ function hasValidWebhookSignature(req) {
       reason,
       hasSignature: Boolean(signature),
       hasRequestId: Boolean(requestId),
+      // Valores públicos (sin la clave no permiten falsificar firmas): sirven para
+      // reproducir el cálculo localmente.
+      xSignature: signature ?? null,
+      xRequestId: requestId ?? null,
+      url: req.originalUrl,
+      bodyDataId: req.body?.data?.id ?? null,
       dataId,
       secretLength: secret?.length ?? 0,
       // Huella de la clave (no permite reconstruirla) para compararla con la del .env.
