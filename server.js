@@ -162,24 +162,42 @@ app.post(
 );
 
 function hasValidWebhookSignature(req) {
-  const secret = process.env.MP_WEBHOOK_SECRET;
+  // trim(): una clave pegada con un espacio o salto de línea nunca coincide.
+  const secret = process.env.MP_WEBHOOK_SECRET?.trim();
   const signature = req.get("x-signature");
   const requestId = req.get("x-request-id");
   const dataId = String(req.query["data.id"] ?? req.body?.data?.id ?? "").toLowerCase();
-  if (!secret || !signature || !requestId || !dataId) return false;
+  const reject = (reason) => {
+    console.warn("Firma de webhook rechazada.", {
+      reason,
+      hasSignature: Boolean(signature),
+      hasRequestId: Boolean(requestId),
+      dataId,
+      secretLength: secret?.length ?? 0,
+    });
+    return false;
+  };
+  if (!secret || !signature) return reject("faltan la clave o la cabecera x-signature");
 
   const signatureParts = Object.fromEntries(
     signature.split(",").map((part) => {
-      const [key, value] = part.trim().split("=");
-      return [key, value];
+      const [key, ...rest] = part.trim().split("=");
+      return [key, rest.join("=")];
     }),
   );
-  if (!signatureParts.ts || !signatureParts.v1) return false;
+  if (!signatureParts.ts || !signatureParts.v1) return reject("x-signature sin ts o v1");
 
-  const manifest = `id:${dataId};request-id:${requestId};ts:${signatureParts.ts};`;
+  // Según Mercado Pago, las partes cuyo valor no llega se omiten del manifiesto.
+  const manifest =
+    (dataId ? `id:${dataId};` : "") +
+    (requestId ? `request-id:${requestId};` : "") +
+    `ts:${signatureParts.ts};`;
   const expected = createHmac("sha256", secret).update(manifest).digest();
   const supplied = Buffer.from(signatureParts.v1, "hex");
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    return reject("la firma no coincide con la clave configurada");
+  }
+  return true;
 }
 
 app.post("/api/webhook", async (req, res) => {
