@@ -1,7 +1,7 @@
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,6 +174,10 @@ function hasValidWebhookSignature(req) {
       hasRequestId: Boolean(requestId),
       dataId,
       secretLength: secret?.length ?? 0,
+      // Huella de la clave (no permite reconstruirla) para compararla con la del .env.
+      secretFingerprint: secret
+        ? createHash("sha256").update(secret).digest("hex").slice(0, 8)
+        : null,
     });
     return false;
   };
